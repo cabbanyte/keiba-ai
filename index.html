@@ -419,6 +419,122 @@ $("track").addEventListener("change",renderAIHorses);
 $("race").addEventListener("change",renderAIHorses);
 renderAIHorses();
 </script>
+<section class="card" id="jockeyDataSection">
+  <h2>🏇 騎手データ管理</h2>
+  <p>騎手の成績を登録して、勝率・連対率・複勝率を確認できます。</p>
+
+  <label>騎手名</label>
+  <input id="jName" placeholder="例：武豊">
+
+  <label>競馬場</label>
+  <select id="jTrack">
+    <option>全競馬場</option>
+    <option>中山</option>
+    <option>阪神</option>
+    <option>中京</option>
+    <option>東京</option>
+    <option>京都</option>
+    <option>小倉</option>
+    <option>福島</option>
+    <option>新潟</option>
+    <option>札幌</option>
+    <option>函館</option>
+  </select>
+
+  <label>出走回数</label>
+  <input id="jStarts" type="number" min="0" placeholder="例：100">
+
+  <label>1着回数</label>
+  <input id="jWins" type="number" min="0" placeholder="例：15">
+
+  <label>2着回数</label>
+  <input id="jSeconds" type="number" min="0" placeholder="例：12">
+
+  <label>3着回数</label>
+  <input id="jThirds" type="number" min="0" placeholder="例：10">
+
+  <button onclick="saveJockeyData()">騎手データを保存</button>
+
+  <div id="jockeyDataList"></div>
+</section>
+
+<script>
+const jockeyStorageKey = "keiba-ai-jockey-data-v1";
+
+function getJockeyData() {
+  return JSON.parse(localStorage.getItem(jockeyStorageKey) || "[]");
+}
+
+function saveJockeyData() {
+  const name = document.getElementById("jName").value.trim();
+  const track = document.getElementById("jTrack").value;
+  const starts = Number(document.getElementById("jStarts").value);
+  const wins = Number(document.getElementById("jWins").value);
+  const seconds = Number(document.getElementById("jSeconds").value);
+  const thirds = Number(document.getElementById("jThirds").value);
+
+  if (!name || starts <= 0 || wins + seconds + thirds > starts ||
+      [starts, wins, seconds, thirds].some(v => v < 0)) {
+    alert("入力内容を確認してください。");
+    return;
+  }
+
+  const list = getJockeyData();
+  const item = { name, track, starts, wins, seconds, thirds };
+
+  const index = list.findIndex(
+    x => x.name === name && x.track === track
+  );
+
+  if (index >= 0) {
+    list[index] = item;
+  } else {
+    list.push(item);
+  }
+
+  localStorage.setItem(jockeyStorageKey, JSON.stringify(list));
+  renderJockeyData();
+  alert("騎手データを保存しました！");
+}
+
+function renderJockeyData() {
+  const list = getJockeyData();
+  const area = document.getElementById("jockeyDataList");
+
+  if (!list.length) {
+    area.innerHTML = "<p>登録された騎手データはありません。</p>";
+    return;
+  }
+
+  area.innerHTML = list.map((x, i) => {
+    const winRate = x.wins / x.starts * 100;
+    const placeRate = (x.wins + x.seconds) / x.starts * 100;
+    const showRate = (x.wins + x.seconds + x.thirds) / x.starts * 100;
+
+    return `
+      <div class="card">
+        <strong>${x.name}（${x.track}）</strong>
+        <p>出走：${x.starts}回</p>
+        <p>勝率：${winRate.toFixed(1)}%</p>
+        <p>連対率：${placeRate.toFixed(1)}%</p>
+        <p>複勝率：${showRate.toFixed(1)}%</p>
+        <button onclick="deleteJockeyData(${i})">削除</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function deleteJockeyData(index) {
+  if (!confirm("この騎手データを削除しますか？")) return;
+
+  const list = getJockeyData();
+  list.splice(index, 1);
+  localStorage.setItem(jockeyStorageKey, JSON.stringify(list));
+  renderJockeyData();
+}
+
+renderJockeyData();
+</script>
 
 </body>
 </html>
