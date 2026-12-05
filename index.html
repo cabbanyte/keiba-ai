@@ -393,6 +393,14 @@ function renderAIHorses(){
    </div>
    <div class="small">騎手：${escapeAI(h.jockeyName)} ／ オッズ：${h.odds}倍</div>
    <div class="money">${aiScore(h).toFixed(1)}点</div>
+   <div class="small" style="margin-top:8px;line-height:1.8">
+    騎手評価：${h.jockey} / 5<br>
+    近走成績：${h.recent} / 5<br>
+    末脚：${h.finish} / 5<br>
+    展開適性：${h.pace} / 5<br>
+    パドック：${h.paddock} / 5<br>
+    オッズ妙味：${h.value} / 5
+   </div>
   </div>
  `).join("");
 }
