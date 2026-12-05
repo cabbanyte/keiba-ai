@@ -235,7 +235,189 @@ $("race").addEventListener("change",updateTitle);
 
 updateTitle();
 updateBalance();
-saveAll();
+saveAll(); 
+</script>
+
+<div class="card">
+ <h2>🤖 AI予想エンジン</h2>
+ <div class="small">各項目を1〜5で評価してください。5が最高評価です。</div>
+
+ <label>馬番</label>
+ <input id="aiNumber" type="number" min="1" max="18" placeholder="例：3">
+
+ <label>馬名</label>
+ <input id="aiName" placeholder="馬名を入力">
+
+ <label>騎手名</label>
+ <input id="aiJockey" placeholder="騎手名を入力">
+
+ <label>現在のオッズ</label>
+ <input id="aiOdds" type="number" min="0" step="0.1" placeholder="例：4.5">
+
+ <div class="row">
+  <div>
+   <label>騎手評価（20%）</label>
+   <select id="aiJockeyScore">
+    <option value="5">5：非常に高い</option>
+    <option value="4">4：高い</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+  <div>
+   <label>近走成績（25%）</label>
+   <select id="aiRecent">
+    <option value="5">5：非常に良い</option>
+    <option value="4">4：良い</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+ </div>
+
+ <div class="row">
+  <div>
+   <label>末脚（20%）</label>
+   <select id="aiFinish">
+    <option value="5">5：非常に良い</option>
+    <option value="4">4：良い</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+  <div>
+   <label>展開適性（20%）</label>
+   <select id="aiPace">
+    <option value="5">5：非常に良い</option>
+    <option value="4">4：良い</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+ </div>
+
+ <div class="row">
+  <div>
+   <label>パドック（10%）</label>
+   <select id="aiPaddock">
+    <option value="5">5：非常に良い</option>
+    <option value="4">4：良い</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+  <div>
+   <label>オッズ妙味（5%）</label>
+   <select id="aiValue">
+    <option value="5">5：非常に魅力的</option>
+    <option value="4">4：魅力的</option>
+    <option value="3" selected>3：普通</option>
+    <option value="2">2：低い</option>
+    <option value="1">1：低い</option>
+   </select>
+  </div>
+ </div>
+
+ <button onclick="addAIHorse()" style="width:100%;margin-top:16px">馬を登録して評価する</button>
+
+ <div id="aiResults" style="margin-top:18px"></div>
+ <button onclick="clearAIHorses()" style="width:100%;margin-top:14px;background:#586477">このレースの登録馬を全削除</button>
+</div>
+
+<script>
+data.horseEntries ||= {};
+
+function aiKey(){
+ return $("track").value+"-"+$("race").value;
+}
+
+function aiScore(h){
+ return (
+  h.jockey*20+
+  h.recent*25+
+  h.finish*20+
+  h.pace*20+
+  h.paddock*10+
+  h.value*5
+ )/5;
+}
+
+function addAIHorse(){
+ const number=Number($("aiNumber").value);
+ const name=$("aiName").value.trim();
+ const jockey=$("aiJockey").value.trim();
+ const odds=Number($("aiOdds").value);
+
+ if(!number||number<1||number>18||!name||!jockey||!odds||odds<=0){
+  alert("馬番・馬名・騎手名・オッズを正しく入力してください");
+  return;
+ }
+
+ const h={
+  number,name,jockey,odds,
+  jockey:Number($("aiJockeyScore").value),
+  recent:Number($("aiRecent").value),
+  finish:Number($("aiFinish").value),
+  pace:Number($("aiPace").value),
+  paddock:Number($("aiPaddock").value),
+  value:Number($("aiValue").value)
+ };
+
+ const k=aiKey();
+ data.horseEntries[k] ||= [];
+ data.horseEntries[k]=data.horseEntries[k].filter(x=>x.number!==number);
+ data.horseEntries[k].push(h);
+
+ saveAll();
+ renderAIHorses();
+ $("aiNumber").value="";
+ $("aiName").value="";
+ $("aiJockey").value="";
+ $("aiOdds").value="";
+}
+
+function renderAIHorses(){
+ const horses=data.horseEntries[aiKey()]||[];
+ const sorted=[...horses].sort((a,b)=>aiScore(b)-aiScore(a));
+
+ if(!sorted.length){
+  $("aiResults").innerHTML='<div class="small">まだ馬が登録されていません。</div>';
+  return;
+ }
+
+ $("aiResults").innerHTML=sorted.map((h,i)=>`
+  <div class="result">
+   <div style="font-weight:bold;font-size:16px">
+    ${i+1}位　${h.number}番 ${escapeAI(h.name)}
+   </div>
+   <div class="small">騎手：${escapeAI(h.jockey)} ／ オッズ：${h.odds}倍</div>
+   <div class="money">${aiScore(h).toFixed(1)}点</div>
+  </div>
+ `).join("");
+}
+
+function escapeAI(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function clearAIHorses(){
+ if(!confirm("このレースの登録馬をすべて削除しますか？"))return;
+ delete data.horseEntries[aiKey()];
+ saveAll();
+ renderAIHorses();
+}
+
+$("track").addEventListener("change",renderAIHorses);
+$("race").addEventListener("change",renderAIHorses);
+renderAIHorses();
 </script>
 
 </body>
