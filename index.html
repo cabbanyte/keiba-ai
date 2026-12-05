@@ -257,13 +257,9 @@ saveAll();
  <div class="row">
   <div>
    <label>騎手評価（20%）</label>
-   <select id="aiJockeyScore">
-    <option value="5">5：非常に高い</option>
-    <option value="4">4：高い</option>
-    <option value="3" selected>3：普通</option>
-    <option value="2">2：低い</option>
-    <option value="1">1：低い</option>
-   </select>
+   <div id="aiJockeyAutoScore">
+  騎手評価：登録データから自動計算
+</div>
   </div>
   <div>
    <label>近走成績（25%）</label>
@@ -360,7 +356,7 @@ function addAIHorse(){
 
  const h={
   number,name,jockeyName:jockey,odds,
-  jockey:Number($("aiJockeyScore").value),
+  jockey:getJockeyScore(jockey),
   recent:Number($("aiRecent").value),
   finish:Number($("aiFinish").value),
   pace:Number($("aiPace").value),
@@ -463,6 +459,31 @@ const jockeyStorageKey = "keiba-ai-jockey-data-v1";
 
 function getJockeyData() {
   return JSON.parse(localStorage.getItem(jockeyStorageKey) || "[]");
+}
+function getJockeyScore(jockeyName) {
+  const list = getJockeyData();
+  const track = $("track").value;
+
+  const exact = list.find(
+    x => x.name === jockeyName && x.track === track
+  );
+
+  const all = list.find(
+    x => x.name === jockeyName && x.track === "全競馬場"
+  );
+
+  const data = exact || all;
+
+  if (!data || data.starts === 0) return 3;
+
+  const showRate =
+    (data.wins + data.seconds + data.thirds) / data.starts * 100;
+
+  if (showRate >= 40) return 5;
+  if (showRate >= 30) return 4;
+  if (showRate >= 20) return 3;
+  if (showRate >= 10) return 2;
+  return 1;
 }
 
 function saveJockeyData() {
