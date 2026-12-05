@@ -1,41 +1,242 @@
 <!DOCTYPE html>
-
 <html lang="ja">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>競馬AIナビ</title>
-
 <style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px;background:#10151f;color:#f5f6fa;
+ font-family:-apple-system,sans-serif;
+}
+header{margin-bottom:20px}
+h1{font-size:25px;margin:8px 0}
+.sub{color:#9da9ba;font-size:13px}
+.card{
+ background:#1c2635;border:1px solid #344258;
+ border-radius:13px;padding:16px;margin-bottom:14px;
+}
+h2{font-size:17px;margin:0 0 13px}
+label{display:block;font-size:13px;color:#b9c5d5;margin:12px 0 6px}
+select,input,textarea{
+ width:100%;padding:12px;border-radius:8px;
+ border:1px solid #46566d;background:#101925;
+ color:white;font-size:16px;
+}
+textarea{min-height:110px;resize:vertical}
+button{
+ border:0;border-radius:9px;padding:12px 16px;
+ background:#3978d5;color:white;font-size:15px;
+ font-weight:bold;cursor:pointer;
+}
+button:active{opacity:.7}
+.row{display:flex;gap:10px}
+.row>*{flex:1;min-width:0}
+.money{font-size:25px;font-weight:bold;margin-top:5px}
+.small{font-size:12px;color:#9da9ba}
+.result{padding:12px;background:#101925;border-radius:8px;margin-top:10px}
+</style>
+</head>
+<body>
 
-* { box-sizing: border-box; }
+<header>
+ <h1>🏇 競馬AIナビ</h1>
+ <div class="sub">競馬予想・パドック記録・収支管理</div>
+</header>
 
-body {
+<div class="card">
+ <h2>🏟️ レース選択</h2>
+ <label>競馬場</label>
+ <select id="track">
+  <option>中山</option>
+  <option>阪神</option>
+  <option>中京</option>
+ </select>
+ <label>レース番号</label>
+ <select id="race">
+ </select>
+ <div class="small" id="raceTitle"></div>
+</div>
 
-  margin: 0;
+<div class="card">
+ <h2>🐎 パドック評価</h2>
+ <label>良く見えた馬番</label>
+ <input id="good" placeholder="例：3, 5, 8, 12">
+ <label>気になった馬番</label>
+ <input id="bad" placeholder="例：2, 7">
+ <label>パドック解説・馬の様子</label>
+ <textarea id="paddock" placeholder="解説内容や馬の状態を入力"></textarea>
+ <button onclick="savePaddock()">パドック記録を保存</button>
+ <div class="small" id="paddockStatus"></div>
+</div>
 
-  padding: 18px;
+<div class="card">
+ <h2>📊 予想メモ</h2>
+ <label>本命</label>
+ <input id="honmei" placeholder="馬番・馬名">
+ <label>相手本線</label>
+ <input id="aite" placeholder="馬番・馬名">
+ <label>穴候補</label>
+ <input id="ana" placeholder="馬番・馬名">
+ <label>予想の根拠・メモ</label>
+ <textarea id="memo" placeholder="騎手・末脚・展開・オッズなど"></textarea>
+ <button onclick="savePrediction()">予想メモを保存</button>
+ <div class="small" id="predictionStatus"></div>
+</div>
 
-  background: #10151f;
+<div class="card">
+ <h2>💰 馬券収支管理</h2>
+ <div class="row">
+  <div>
+   <label>購入金額（円）</label>
+   <input id="purchase" type="number" min="0" placeholder="100">
+  </div>
+  <div>
+   <label>払戻金額（円）</label>
+   <input id="payout" type="number" min="0" placeholder="0">
+  </div>
+ </div>
+ <button onclick="addRecord()" style="margin-top:14px;width:100%">収支を記録</button>
+ <div class="result">
+  <div class="small">累計収支</div>
+  <div class="money" id="balance">0円</div>
+  <div class="small" id="totalInfo">購入 0円 ／ 払戻 0円</div>
+ </div>
+ <button onclick="clearRecords()" style="margin-top:12px;background:#586477">収支記録を全削除</button>
+</div>
 
-  color: #f5f6fa;
+<div class="card">
+ <h2>📝 保存状況</h2>
+ <div class="small">パドック・予想メモ・収支は、この端末のブラウザに保存されます。</div>
+ <div class="small" id="storageStatus"></div>
+</div>
 
-  font-family: -apple-system, sans-serif;
+<script>
+const $ = id => document.getElementById(id);
+const key = "keiba-ai-data-v1";
 
+let data = {};
+try {
+ data = JSON.parse(localStorage.getItem(key) || "{}");
+} catch(e) {
+ data = {};
+}
+data.paddock ||= {};
+data.predictions ||= {};
+data.records ||= [];
+
+function saveAll(){
+ try {
+  localStorage.setItem(key, JSON.stringify(data));
+  $("storageStatus").textContent = "保存済み";
+ } catch(e) {
+  $("storageStatus").textContent = "保存できませんでした";
+ }
 }
 
-header { margin-bottom: 22px; }
+for(let i=1;i<=12;i++){
+ const option=document.createElement("option");
+ option.value=i;
+ option.textContent=i+"R";
+ $("race").appendChild(option);
+}
 
-h1 { font-size: 25px; margin: 8px 0; }
+function currentKey(){
+ return $("track").value+"-"+$("race").value;
+}
 
-.sub { color: #9da9ba; font-size: 13px; }
+function updateTitle(){
+ $("raceTitle").textContent=currentKey();
+ loadInputs();
+}
 
-.card {
+function loadInputs(){
+ const k=currentKey();
+ const p=data.paddock[k] || {};
+ const r=data.predictions[k] || {};
+ $("good").value=p.good || "";
+ $("bad").value=p.bad || "";
+ $("paddock").value=p.note || "";
+ $("honmei").value=r.honmei || "";
+ $("aite").value=r.aite || "";
+ $("ana").value=r.ana || "";
+ $("memo").value=r.memo || "";
+ $("paddockStatus").textContent=p.note!==undefined?"保存済みの記録を表示中":"";
+ $("predictionStatus").textContent=r.memo!==undefined?"保存済みの予想を表示中":"";
+}
 
-  background: #1c2635;
+function savePaddock(){
+ data.paddock[currentKey()]={
+  good:$("good").value,
+  bad:$("bad").value,
+  note:$("paddock").value
+ };
+ saveAll();
+ $("paddockStatus").textContent="保存しました";
+}
 
-  border: 1px solid #344258;
+function savePrediction(){
+ data.predictions[currentKey()]={
+  honmei:$("honmei").value,
+  aite:$("aite").value,
+  ana:$("ana").value,
+  memo:$("memo").value
+ };
+ saveAll();
+ $("predictionStatus").textContent="保存しました";
+}
+
+function addRecord(){
+ const purchase=Number($("purchase").value);
+ const payout=Number($("payout").value);
+ if(!Number.isFinite(purchase)||!Number.isFinite(payout)||purchase<0||payout<0){
+  alert("金額を正しく入力してください");
+  return;
+ }
+ if(purchase===0&&payout===0){
+  alert("購入金額か払戻金額を入力してください");
+  return;
+ }
+ data.records.push({
+  track:$("track").value,
+  race:$("race").value,
+  purchase,
+  payout,
+  date:new Date().toISOString()
+ });
+ $("purchase").value="";
+ $("payout").value="";
+ saveAll();
+ updateBalance();
+}
+
+function updateBalance(){
+ let buy=0,paid=0;
+ data.records.forEach(r=>{
+  buy+=r.purchase;
+  paid+=r.payout;
+ });
+ const balance=paid-buy;
+ $("balance").textContent=(balance>0?"+":"")+balance.toLocaleString()+"円";
+ $("balance").style.color=balance>0?"#62d69b":balance<0?"#ff8585":"#ffffff";
+ $("totalInfo").textContent="購入 "+buy.toLocaleString()+"円 ／ 払戻 "+paid.toLocaleString()+"円";
+}
+
+function clearRecords(){
+ if(!confirm("すべての収支記録を削除しますか？"))return;
+ data.records=[];
+ saveAll();
+ updateBalance();
+}
+
+$("track").addEventListener("change",updateTitle);
+$("race").addEventListener("change",updateTitle);
+
+updateTitle();
+updateBalance();
+saveAll();
+</script>
+
+</body>
+</html>
