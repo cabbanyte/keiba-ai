@@ -395,7 +395,7 @@ function renderAIHorses(){
    <div style="font-weight:bold;font-size:16px">
     ${i+1}位　${h.number}番 ${escapeAI(h.name)}
    </div>
-   <div class="small">騎手：${escapeAI(h.jockey)} ／ オッズ：${h.odds}倍</div>
+   <div class="small">騎手：${escapeAI(h.jockeyName)} ／ オッズ：${h.odds}倍</div>
    <div class="money">${aiScore(h).toFixed(1)}点</div>
   </div>
  `).join("");
