@@ -334,7 +334,7 @@ function aiKey(){
 
 function aiScore(h){
  return (
-  h.jockey*20+
+  getJockeyScore(h.jockeyName)*20+
   h.recent*25+
   h.finish*20+
   h.pace*20+
