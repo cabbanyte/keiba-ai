@@ -523,6 +523,7 @@ function saveJockeyData() {
 
   localStorage.setItem(jockeyStorageKey, JSON.stringify(list));
   renderJockeyData();
+  renderAIHorses();
   alert("騎手データを保存しました！");
 }
 
